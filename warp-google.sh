@@ -177,8 +177,8 @@ EOF
     cat > /usr/local/bin/warp-google << 'SCRIPT'
 #!/bin/bash
 
-# Google IP 段
-GOOGLE_IPS="
+# 常用邮件服务 IP 段（默认 Google + 后续域名动态解析）
+SERVICE_IPS="
 8.8.4.0/24
 8.8.8.0/24
 34.0.0.0/9
@@ -202,6 +202,30 @@ GOOGLE_IPS="
 216.239.32.0/19
 "
 
+# 要走 WARP 的邮箱域名（支持 Gmail/Outlook/UBC Math Webmail）
+MAIL_DOMAINS=(
+    gmail.com
+    mail.google.com
+    outlook.com
+    office365.com
+    microsoftonline.com
+    smtp.office365.com
+    mail.math.ubc.ca
+    webmail.math.ubc.ca
+    ubc.ca
+)
+
+append_domain_ips() {
+    for domain in "${MAIL_DOMAINS[@]}"; do
+        ips=$(getent ahosts "$domain" 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | sort -u)
+        for ip in $ips; do
+            if ! echo "$SERVICE_IPS" | grep -q "$ip"; then
+                SERVICE_IPS+="\n$ip"
+            fi
+        done
+    done
+}
+
 start() {
     echo "启动 Google 透明代理..."
     
@@ -209,11 +233,14 @@ start() {
     pkill redsocks 2>/dev/null
     redsocks -c /etc/redsocks.conf
     
+    # 解析邮箱域名为 IP 并追加
+    append_domain_ips
+    
     # 创建新的 iptables 链
     iptables -t nat -N WARP_GOOGLE 2>/dev/null || iptables -t nat -F WARP_GOOGLE
     
-    # 添加 Google IP 规则
-    for ip in $GOOGLE_IPS; do
+    # 添加服务 IP 规则
+    for ip in $SERVICE_IPS; do
         iptables -t nat -A WARP_GOOGLE -d $ip -p tcp -j REDIRECT --to-ports 12345
     done
     
