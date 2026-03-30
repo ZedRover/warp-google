@@ -9,6 +9,9 @@ YELLOW='\033[0;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
+# WARP SOCKS5 端口（避免与 tailscale 40000 冲突）
+WARP_PROXY_PORT=40010
+
 # 显示横幅
 show_banner() {
     clear
@@ -106,7 +109,7 @@ configure_warp() {
     warp-cli --accept-tos mode proxy 2>/dev/null || warp-cli mode proxy 2>/dev/null || true
     
     # 设置代理端口
-    warp-cli --accept-tos proxy port 40000 2>/dev/null || warp-cli proxy port 40000 2>/dev/null || true
+    warp-cli --accept-tos proxy port $WARP_PROXY_PORT 2>/dev/null || warp-cli proxy port $WARP_PROXY_PORT 2>/dev/null || true
     
     # 连接
     echo -e "正在连接 WARP..."
@@ -152,7 +155,7 @@ setup_transparent_proxy() {
     esac
     
     # 创建 redsocks 配置
-    cat > /etc/redsocks.conf << 'EOF'
+    cat > /etc/redsocks.conf << EOF
 base {
     log_debug = off;
     log_info = on;
@@ -165,7 +168,7 @@ redsocks {
     local_ip = 127.0.0.1;
     local_port = 12345;
     ip = 127.0.0.1;
-    port = 40000;
+    port = $WARP_PROXY_PORT;
     type = socks5;
 }
 EOF
@@ -291,7 +294,7 @@ test_connection() {
     fi
     
     # 显示 WARP IP
-    WARP_IP=$(curl -x socks5://127.0.0.1:40000 -s --max-time 10 ip.sb 2>/dev/null)
+    WARP_IP=$(curl -x socks5://127.0.0.1:$WARP_PROXY_PORT -s --max-time 10 ip.sb 2>/dev/null)
     if [ -n "$WARP_IP" ]; then
         WARP_INFO=$(curl -s --max-time 5 "http://ip-api.com/json/$WARP_IP?lang=zh-CN" 2>/dev/null)
         echo -e "\nWARP IP: ${GREEN}$WARP_IP${NC}"
@@ -303,6 +306,9 @@ test_connection() {
 create_management() {
     cat > /usr/local/bin/warp << 'EOF'
 #!/bin/bash
+# 管理脚本端口与主脚本保持一致
+WARP_PROXY_PORT=40010
+
 case "$1" in
     status)
         warp-cli status 2>/dev/null
@@ -331,7 +337,7 @@ case "$1" in
         curl -4 -s ip.sb
         echo ""
         echo "WARP IP:"
-        curl -x socks5://127.0.0.1:40000 -s ip.sb
+        curl -x socks5://127.0.0.1:$WARP_PROXY_PORT -s ip.sb
         echo ""
         ;;
     uninstall)
@@ -458,7 +464,7 @@ do_show_ip() {
     echo -e "位置: $(echo $DIRECT_INFO | grep -oP '"country":"\K[^"]+') - $(echo $DIRECT_INFO | grep -oP '"city":"\K[^"]+')\n"
     
     echo -e "${YELLOW}【WARP IP】${NC}"
-    WARP_IP=$(curl -x socks5://127.0.0.1:40000 -s --max-time 5 ip.sb 2>/dev/null)
+    WARP_IP=$(curl -x socks5://127.0.0.1:$WARP_PROXY_PORT -s --max-time 5 ip.sb 2>/dev/null)
     if [ -n "$WARP_IP" ]; then
         WARP_INFO=$(curl -s --max-time 5 "http://ip-api.com/json/$WARP_IP?lang=zh-CN" 2>/dev/null)
         echo -e "IP: ${GREEN}$WARP_IP${NC}"
