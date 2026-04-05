@@ -546,7 +546,7 @@ show_menu() {
     echo -e "  ${GREEN}3.${NC} 查看状态"
     echo -e "  ${GREEN}0.${NC} 退出\n"
     
-    read -p "请输入选项 [0-3]: " choice
+    read -p "请输入选项 [0-3]: " choice </dev/tty
     
     case $choice in
         1) do_install ;;
