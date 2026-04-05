@@ -55,12 +55,20 @@ install_warp() {
             # 先安装必要依赖
             apt-get update -y >/dev/null 2>&1
             apt-get install -y gnupg curl wget lsb-release >/dev/null 2>&1
-            
+
             # 添加 Cloudflare GPG 密钥
             curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
-            
+
+            # 检查 Cloudflare 仓库是否支持当前 codename，不支持则回退到 noble
+            SUPPORTED_CODENAMES="noble jammy focal bionic xenial"
+            REPO_CODENAME=$CODENAME
+            if ! echo "$SUPPORTED_CODENAMES" | grep -qw "$CODENAME"; then
+                echo -e "${YELLOW}警告: $CODENAME 暂未被 Cloudflare 仓库支持，回退到 noble${NC}"
+                REPO_CODENAME=noble
+            fi
+
             # 添加仓库
-            echo "deb [arch=$ARCH signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $CODENAME main" > /etc/apt/sources.list.d/cloudflare-client.list
+            echo "deb [arch=$ARCH signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $REPO_CODENAME main" > /etc/apt/sources.list.d/cloudflare-client.list
             
             # 安装
             apt-get update -y
