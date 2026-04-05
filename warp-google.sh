@@ -52,6 +52,10 @@ install_warp() {
     
     case $OS in
         ubuntu|debian)
+            # 清理旧的 Cloudflare 仓库配置（避免残留错误 codename）
+            rm -f /etc/apt/sources.list.d/cloudflare-client.list
+            rm -f /var/lib/apt/lists/pkg.cloudflareclient.com_* 2>/dev/null
+
             # 先安装必要依赖
             apt-get update -y >/dev/null 2>&1
             apt-get install -y gnupg curl wget lsb-release >/dev/null 2>&1
