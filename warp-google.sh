@@ -227,6 +227,11 @@ MAIL_DOMAINS=(
     ubc.ca
 )
 
+# 不走 WARP 的域名（直连）
+EXCLUDE_DOMAINS=(
+    scholar.google.com
+)
+
 append_domain_ips() {
     for domain in "${MAIL_DOMAINS[@]}"; do
         ips=$(getent ahosts "$domain" 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | sort -u)
@@ -235,6 +240,12 @@ append_domain_ips() {
                 SERVICE_IPS+="\n$ip"
             fi
         done
+    done
+}
+
+get_exclude_ips() {
+    for domain in "${EXCLUDE_DOMAINS[@]}"; do
+        getent ahosts "$domain" 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | sort -u
     done
 }
 
@@ -250,7 +261,12 @@ start() {
     
     # 创建新的 iptables 链
     iptables -t nat -N WARP_GOOGLE 2>/dev/null || iptables -t nat -F WARP_GOOGLE
-    
+
+    # 先插入排除规则（直连，不走 WARP）
+    for ip in $(get_exclude_ips); do
+        iptables -t nat -A WARP_GOOGLE -d $ip -p tcp -j RETURN
+    done
+
     # 添加服务 IP 规则
     for ip in $SERVICE_IPS; do
         iptables -t nat -A WARP_GOOGLE -d $ip -p tcp -j REDIRECT --to-ports 12345
